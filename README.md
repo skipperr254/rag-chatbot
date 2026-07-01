@@ -6,7 +6,7 @@ A RAG (Retrieval-Augmented Generation) chatbot that answers questions about Fast
 
 ## Why this project
 
-Two goals: (1) learn the mechanics of a RAG system hands-on — chunking, embeddings, vector search, reranking, grounded generation, streaming — by hand-building each piece instead of gluing together a framework; (2) end up with something that demonstrates real engineering judgment (chunking strategy, citation design, evaluation harness) rather than a generic "upload a PDF and ask questions" tutorial clone.
+To have a chatbot trained trained on the FastAPI docs. May greatly increase the speed of working with the docs trying to find something specific which may not be the easiest browsing the web docs. 
 
 ## Architecture
 
