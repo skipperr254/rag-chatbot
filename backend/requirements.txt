@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+anthropic
+voyageai
+chromadb
+pydantic
+pydantic-settings
+python-dotenv
+pyyaml

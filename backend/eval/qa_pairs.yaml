@@ -1,0 +1,46 @@
+# Hand-written retrieval smoke test. For each question, at least one of the
+# top retrieved (post-rerank) chunks' source_file must contain
+# `expected_source_contains`. This checks retrieval correctness only -- not
+# generated-answer quality (see README "Future improvements").
+
+- question: "How do I declare a path parameter with a type?"
+  expected_source_contains: "tutorial/path-params"
+
+- question: "How do I add a request body to a path operation?"
+  expected_source_contains: "tutorial/body"
+
+- question: "What's the syntax for defining a dependency with Depends?"
+  expected_source_contains: "tutorial/dependencies"
+
+- question: "How do I add query parameters to my endpoint?"
+  expected_source_contains: "tutorial/query-params"
+
+- question: "How can I return a custom HTTP status code from a path operation?"
+  expected_source_contains: "tutorial/response-status-code"
+
+- question: "How do I set up CORS in a FastAPI app?"
+  expected_source_contains: "tutorial/cors"
+
+- question: "How do I use OAuth2 with password flow and JWT tokens?"
+  expected_source_contains: "tutorial/security"
+
+- question: "How do I upload a file in FastAPI?"
+  expected_source_contains: "tutorial/request-files"
+
+- question: "How do I add background tasks that run after returning a response?"
+  expected_source_contains: "tutorial/background-tasks"
+
+- question: "How do I test a FastAPI application with pytest?"
+  expected_source_contains: "tutorial/testing"
+
+- question: "How do I mount a WebSocket endpoint?"
+  expected_source_contains: "advanced/websockets"
+
+- question: "How do I run a FastAPI app in production with multiple worker processes?"
+  expected_source_contains: "deployment"
+
+- question: "How do I validate request bodies with Pydantic models?"
+  expected_source_contains: "tutorial/body"
+
+- question: "How do I add middleware to a FastAPI application?"
+  expected_source_contains: "tutorial/middleware"
