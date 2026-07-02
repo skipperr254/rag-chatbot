@@ -1,3 +1,4 @@
+import re
 import uuid
 from typing import Iterator
 
@@ -14,6 +15,8 @@ from app.streaming.ndjson import ndjson_event
 
 router = APIRouter()
 
+CITATION_RE = re.compile(r"\[(\d+)\]")
+
 
 def _generate_stream(conversation_id: str, message: str) -> Iterator[bytes]:
     history = store.recent(conversation_id)
@@ -21,19 +24,32 @@ def _generate_stream(conversation_id: str, message: str) -> Iterator[bytes]:
     try:
         search_query = condense_question(history, message)
         retrieval = retrieve(search_query)
-
-        sources_payload = [
-            {"id": s.id, "title": s.title, "section": s.section, "url": s.url, "snippet": s.snippet}
-            for s in retrieval.sources
-        ]
-        yield ndjson_event({"type": "sources", "sources": sources_payload})
-
         system_prompt = build_system_prompt(retrieval.context)
+
         usage_sink: dict = {}
         full_answer = ""
         for token in stream_answer(system_prompt, history, message, usage_sink=usage_sink):
             full_answer += token
             yield ndjson_event({"type": "token", "text": token})
+
+        # Retrieval returns its top-k regardless of relevance, so a source can
+        # be lexically close to the query (e.g. "Django" + "dependency
+        # injection" overlaps heavily with FastAPI's own docs on that topic)
+        # without actually answering it -- a relevance-score threshold can't
+        # reliably tell those apart (tested: a wrong-framework question can
+        # still score as high as a genuinely relevant one). What's reliable is
+        # whether the model actually cited the source in its answer, since the
+        # system prompt requires citing every fact it uses and never inventing
+        # a citation. So sources are only revealed once we know which ones (if
+        # any) were actually used -- which also means they land after the
+        # answer text instead of before it, matching normal chat UX.
+        cited_ids = {int(n) for n in CITATION_RE.findall(full_answer)}
+        cited_sources = [s for s in retrieval.sources if s.id in cited_ids]
+        sources_payload = [
+            {"id": s.id, "title": s.title, "section": s.section, "url": s.url, "snippet": s.snippet}
+            for s in cited_sources
+        ]
+        yield ndjson_event({"type": "sources", "sources": sources_payload})
 
         store.append(conversation_id, "user", message)
         store.append(conversation_id, "assistant", full_answer)

@@ -22,7 +22,7 @@ Query (per chat turn)
     -> reranker.py (Voyage rerank -> top-5) -> pipeline.py (assemble numbered context)
     -> prompt.py (system prompt: answer only from context, cite sources, refuse gracefully)
     -> claude_client.py (Claude, streamed)
-    -> routers/chat.py streams NDJSON: {sources} -> {token}* -> {done|error}
+    -> routers/chat.py streams NDJSON: {token}* -> {sources} -> {done|error}
     -> frontend parses NDJSON over fetch, renders markdown + citations live
 ```
 
@@ -83,7 +83,7 @@ Open the printed local URL (default `http://localhost:5173`) with the backend ru
 - **Chunking**: markdown-header-aware splitting (each heading becomes a section with a breadcrumb like `Tutorial > Path Parameters > Predefined values`), with oversized sections further split on paragraph/line boundaries (never inside a fenced code block) at ~800 tokens with ~120–150 token overlap. This keeps retrieved chunks semantically coherent instead of arbitrary fixed-size windows.
 - **Two-stage retrieval**: a cheap embedding-similarity pass pulls a wide candidate pool (top-20), then a Voyage cross-encoder reranks down to the final top-5 used as context. This meaningfully improves precision over naive top-k vector search alone.
 - **Doc macro resolution**: FastAPI's docs reference example code via a custom build-time macro (`{* path hl[..] *}` / `{!path!}`) that pulls from a separate `docs_src/` folder. Since this project doesn't run FastAPI's real doc build, `fetch_fastapi_docs.py` resolves these macros itself (including line-range slicing and file-title labels) so chunks contain actual code instead of an unresolved macro string.
-- **Citations**: the system prompt requires numbered inline citations (`[1]`, `[2]`) matching a `sources` list sent as its own event before the answer streams, so the UI can render clickable source cards under each answer.
+- **Citations, revealed only if actually used**: the system prompt requires numbered inline citations (`[1]`, `[2]`) matching a `sources` list. Retrieval always returns its top-k regardless of relevance, so a source can be lexically close to the query without answering it — e.g. asking a FastAPI-docs question but about Django still scored high on rerank (0.76) because it shares the same vocabulary ("dependency injection", "background tasks"), so a relevance-score threshold can't reliably catch it. What's reliable is whether the model actually cited the source: the `sources` event is sent *after* the full answer streams, filtered down to only the citation numbers that appear in the text. This also means sources land below the answer instead of appearing before it, matching normal chat UX.
 - **NDJSON over SSE**: the frontend needs to `POST` a JSON body (message + conversation id), but browser `EventSource` only supports `GET`. Streaming newline-delimited JSON over a normal `fetch` avoids that limitation without needing websockets.
 - **Conversation memory**: in-memory only (per-process, lost on restart) — a deliberate scope cut for a single-process demo. Follow-up questions are rewritten into standalone queries (via a cheap Haiku call) before retrieval, so pronoun-dependent follow-ups like "what about query parameters?" still retrieve the right docs, while the original phrasing is still what's sent to the main generation call.
 - **Explicit API timeouts**: both the Voyage and Anthropic clients are given explicit timeouts/retries rather than relying on SDK defaults — a stalled external API call should fail fast with a clear error, not hang a chat turn indefinitely.

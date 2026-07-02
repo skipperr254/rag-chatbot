@@ -7,6 +7,7 @@ Usage:
 """
 
 import argparse
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -27,6 +28,7 @@ from app.retrieval.vectorstore import query as vector_query
 
 TOP_K = 20
 FINAL_K = 5
+CITATION_RE = re.compile(r"\[(\d+)\]")
 
 
 def print_candidates(label: str, candidates) -> None:
@@ -54,17 +56,25 @@ def run_full(conversation_id: str, message: str) -> None:
         print(f"  [condensed query] {search_query}")
 
     retrieval = retrieve(search_query)
-    print("\n-- sources --")
-    for s in retrieval.sources:
-        print(f"  [{s.id}] {s.section}  ({s.url})")
-
     system_prompt = build_system_prompt(retrieval.context)
+
     print("\n-- answer --")
     full_answer = ""
     for token in stream_answer(system_prompt, history, message):
         print(token, end="", flush=True)
         full_answer += token
     print()
+
+    # Only show sources actually cited in the answer -- retrieval always
+    # returns its top-k regardless of relevance, so an uncited source means
+    # the model looked at it and decided it didn't actually answer the
+    # question (e.g. a same-topic-different-framework question).
+    cited_ids = {int(n) for n in CITATION_RE.findall(full_answer)}
+    cited_sources = [s for s in retrieval.sources if s.id in cited_ids]
+    if cited_sources:
+        print("\n-- sources --")
+        for s in cited_sources:
+            print(f"  [{s.id}] {s.section}  ({s.url})")
 
     store.append(conversation_id, "user", message)
     store.append(conversation_id, "assistant", full_answer)
